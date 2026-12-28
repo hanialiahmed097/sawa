@@ -222,6 +222,7 @@ function teardown(){
 
 function loadSource(kind,src,pos,play){
   curKind=kind;curSrc=src;lastSrcAt=now();
+  var sb=$('seekbar'); if(sb)sb.classList.remove('hidden');
   if(code)recordRoom(code,roomTitle());
   localPlay=String(src).indexOf('blob:')===0;
   $('placeholder').classList.add('hidden');
@@ -370,6 +371,15 @@ function applyRemote(m){
   if(m.play&&st!==1)pPlay();
   if(!m.play&&st===1)pPause();
   lastT=pos;lastAt=now();dirty=false;
+}
+
+function seekBy(d){
+  if(!curSrc)return;
+  var t=Math.max(0,(pTime()||0)+d);
+  suppressUntil=now()+1200;
+  pSeek(t);
+  lastT=t;lastAt=now();dirty=false;
+  setTimeout(function(){pubState();},400);
 }
 
 /* ---------- chat ---------- */
@@ -743,6 +753,8 @@ function bind(){
     enterRoom(c,false);
   };
   var bl=$('btn-leave'); if(bl)bl.onclick=leaveRoom;
+  var b10=$('btn-back10'); if(b10)b10.onclick=function(){seekBy(-10);};
+  var f10=$('btn-fwd10'); if(f10)f10.onclick=function(){seekBy(10);};
   var rnNew=$('rn-new'); if(rnNew)rnNew.onclick=function(){leaveRoom();enterRoom(newCode(),true);};
   var rnOut=$('rn-out'); if(rnOut)rnOut.onclick=function(){leaveRoom();showHome();};
   var bs=$('btn-saved'); if(bs)bs.onclick=renderSaved;
