@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<title>سوا</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body>
+
+<div id="scr-start" class="screen wrap">
+  <div class="logo">سوا</div>
+  <div class="tag">اتفرجوا مع بعض في نفس اللحظة</div>
+
+  <div id="firstrun">
+    <input id="name" class="in" placeholder="اسمك" maxlength="20" autocomplete="off">
+    <button id="btn-save-name" class="btn main">يلا نبدأ</button>
+  </div>
+
+  <div id="home" class="hidden">
+    <div class="hello">أهلاً <b id="hi-name"></b><button id="btn-edit-name" class="linkbtn">تغيير</button></div>
+    <div id="editname" class="hidden">
+      <input id="name2" class="in" placeholder="الاسم الجديد" maxlength="20" autocomplete="off">
+      <button id="btn-save-name2" class="btn main">حفظ</button>
+    </div>
+
+    <div id="lastcard"></div>
+
+    <div id="roomssec" class="hidden">
+      <div class="sechead">غرف فتحتها قبل كده</div>
+      <div id="roomlist"></div>
+    </div>
+
+    <button id="btn-create" class="btn main">اعمل غرفة جديدة</button>
+    <button id="btn-saved" class="btn ghost">اللي محفوظ</button>
+    <input id="joincode" class="in code" placeholder="كود الغرفة" maxlength="6" autocomplete="off">
+    <button id="btn-join" class="btn ghost">دخول بكود</button>
+  </div>
+
+  <div id="start-err" class="err"></div>
+</div>
+
+<div id="scr-room" class="screen hidden">
+  <header class="bar">
+    <button id="btn-leave" class="icon" title="خروج">✕</button>
+    <div class="roominfo">
+      <div class="code">كود الغرفة <b id="code-txt">------</b></div>
+      <div class="online"><i></i><span id="mem-count">1</span> موجودين</div>
+    </div>
+    <button id="btn-copy" class="icon small" title="نسخ الكود">⧉</button>
+  </header>
+
+  <div class="player-box" id="player-box">
+    <div id="yt"></div>
+    <div id="placeholder" class="placeholder">
+      <div class="ph-icon">▶</div>
+      <div>حط لينك فيديو تحت: يوتيوب، أو mp4، أو m3u8</div>
+    </div>
+    <div id="tap-play" class="tap-play hidden"><button id="btn-tap">اضغط للتشغيل</button></div>
+  </div>
+
+  <div class="urlbar">
+    <input id="url" class="in" placeholder="الصق لينك فيديو (يوتيوب أو mp4 أو m3u8)" autocomplete="off">
+    <button id="btn-play" class="btn small-btn">شغّل</button>
+    <button id="btn-pick" class="btn small-btn dl" title="فيديو من الموبايل"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#cfdae8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+    <input type="file" id="filepick" accept="video/*" style="display:none">
+  </div>
+
+  <div class="chat" id="chat"></div>
+
+  <div id="roomnotice" class="roomnotice hidden">
+    <div class="rn-text">الغرفة دي مش موجودة أو اتقفلت</div>
+    <div class="rn-row"><button id="rn-new" class="btn small-btn">اعمل غرفة جديدة</button><button id="rn-out" class="btn small-btn ghost">خروج</button></div>
+  </div>
+
+  <div id="replybar" class="replybar hidden">
+    <div class="rb-body"><div class="rb-name" id="rb-name"></div><div class="rb-text" id="rb-text"></div></div>
+    <button id="rb-close" class="rb-x">✕</button>
+  </div>
+
+  <div class="chatbar">
+    <input id="msg" class="in" placeholder="اكتب رسالة" autocomplete="off" maxlength="400">
+    <button id="btn-send" class="btn small-btn">إرسال</button>
+  </div>
+</div>
+
+<script src="mqtt.min.js"></script>
+<script src="hls.min.js"></script>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script src="app.js"></script>
+<div id="scr-saved" class="screen hidden">
+  <header class="bar">
+    <button id="btn-saved-back" class="icon">✕</button>
+    <div class="roominfo"><div class="code">اللي محفوظ</div><div class="online"><span id="saved-size">-</span></div></div>
+  </header>
+  <div class="savedlist" id="savedlist"></div>
+</div>
+</body>
+</html>
