@@ -379,7 +379,8 @@ function seekBy(d){
   suppressUntil=now()+1200;
   pSeek(t);
   lastT=t;lastAt=now();dirty=false;
-  setTimeout(function(){pubState();},400);
+  setTimeout(function(){pubState();},300);
+  setTimeout(function(){pubState();},1300);
 }
 
 /* ---------- chat ---------- */
