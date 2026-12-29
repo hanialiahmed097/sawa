@@ -244,7 +244,7 @@ function startYT(id,pos,play){
   $('player-box').insertBefore(host,$('placeholder').nextSibling);
   ytPlayer=new YT.Player('ytframe',{
     videoId:id,
-    playerVars:{autoplay:play?1:0,start:Math.floor(pos||0),playsinline:1,rel:0,modestbranding:1,origin:location.origin},
+    playerVars:{autoplay:play?1:0,start:Math.floor(pos||0),playsinline:1,rel:0,modestbranding:1,hl:'ar',cc_lang_pref:'ar',origin:location.origin},
     events:{
       onReady:function(){ready=true;if(pos>0){try{ytPlayer.seekTo(pos,true);}catch(e){}}
         if(play){try{ytPlayer.playVideo();}catch(e){}}
