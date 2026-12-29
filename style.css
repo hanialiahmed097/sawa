@@ -105,3 +105,6 @@ body{overflow:hidden}
 .seekbar .sk{pointer-events:auto;background:rgba(10,14,20,.72);color:#fff;border:1px solid rgba(255,255,255,.18);
   border-radius:12px;padding:8px 14px;font-size:14px;font-weight:700;font-family:inherit;backdrop-filter:blur(4px)}
 .seekbar .sk:active{background:rgba(255,77,109,.85)}
+
+.card{position:relative}
+.cardel{position:absolute;top:8px;left:8px;background:#1a2431;border:0;color:#ff8fa0;width:26px;height:26px;border-radius:8px;font-size:12px;font-family:inherit}
