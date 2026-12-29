@@ -162,6 +162,8 @@ function onMsg(m){
     if(members[m.i]){sys((members[m.i].n||'حد')+' خرج');delete members[m.i];renderMembers();}
   }else if(m.t==='v'){
     applyRemote(m);
+  }else if(m.t==='x'){
+    roomClosed();
   }else if(m.t==='c'){
     var cm={n:m.n||'?',x:String(m.x||''),mine:false,at:m.at||now(),mid:m.mid||newMid()};
     var dup=false;for(var di=0;di<chatLog.length;di++){if(chatLog[di].mid===cm.mid){dup=true;break;}}
@@ -373,6 +375,26 @@ function applyRemote(m){
   lastT=pos;lastAt=now();dirty=false;
 }
 
+function roomClosed(){
+  var c=code;
+  sys('الغرفة اتقفلت');
+  removeRoom(c);
+  leaveRoom();
+  showHome();
+}
+function closeRoom(){
+  if(!code)return;
+  var ok=true;
+  try{ok=confirm('تقفل الغرفة؟ مش هتفتح تاني لأي حد معاها الكود.');}catch(e){ok=true;}
+  if(!ok)return;
+  var c=code;
+  var body=JSON.stringify({t:'x',at:now(),i:me.id,n:me.name,u:me.id+'-'+(++seq)});
+  for(var j=0;j<mq.length;j++){try{if(mq[j].connected)mq[j].publish(topic+'/state',body,{qos:0,retain:true});}catch(e){}}
+  for(var k=0;k<HOSTS.length;k++){try{fetch(HOSTS[k]+'/'+topic,{method:'POST',body:body}).catch(function(){});}catch(e){}}
+  removeRoom(c);
+  leaveRoom();
+  showHome();
+}
 function seekBy(d){
   if(!curSrc)return;
   var t=Math.max(0,(pTime()||0)+d);
@@ -600,6 +622,13 @@ function recordRoom(c,title){
   saveRooms(a);
   try{localStorage.setItem('sawa_last',c);}catch(e){}
 }
+function removeRoom(c){
+  var a=getRooms().filter(function(r){return r.code!==c;});
+  saveRooms(a);
+  try{if(localStorage.getItem('sawa_last')===c)localStorage.removeItem('sawa_last');}catch(e){}
+  try{if(localStorage.getItem('sawa_room')===c)localStorage.removeItem('sawa_room');}catch(e){}
+  if(!$('scr-room')||$('scr-room').classList.contains('hidden'))renderRooms();
+}
 function ago(t){
   var d=Math.max(0,now()-(t||0))/1000;
   if(d<60)return 'الآن';
@@ -632,6 +661,10 @@ function renderRooms(){
       (r.title?'<div class="c-title">'+esc(r.title)+'</div>':'')+
       '<div class="c-go">'+(isLast?'دوس تدخل آخر جلسة':'دوس تدخل الغرفة')+'</div>';
     d.onclick=function(){enterRoom(r.code,false);};
+    var x=document.createElement('button');
+    x.className='cardel';x.textContent='✕';
+    x.onclick=function(ev){ev.stopPropagation();removeRoom(r.code);renderRooms();};
+    d.appendChild(x);
     return d;
   }
   last.appendChild(card(a[0],true));
@@ -755,6 +788,7 @@ function bind(){
   };
   var bl=$('btn-leave'); if(bl)bl.onclick=leaveRoom;
   var b10=$('btn-back10'); if(b10)b10.onclick=function(){seekBy(-10);};
+  var ber=$('btn-endroom'); if(ber)ber.onclick=closeRoom;
   var f10=$('btn-fwd10'); if(f10)f10.onclick=function(){seekBy(10);};
   var rnNew=$('rn-new'); if(rnNew)rnNew.onclick=function(){leaveRoom();enterRoom(newCode(),true);};
   var rnOut=$('rn-out'); if(rnOut)rnOut.onclick=function(){leaveRoom();showHome();};
