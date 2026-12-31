@@ -7,7 +7,7 @@ var mq=[],mqUp=0,sources=[],seq=0,txOk=0,txFail=0,rxCount=0;
 var me={id:rand(8),name:''};
 var topic='',code='',seen={},isHost=false;
 var mode=null,ready=false,curSrc=null,curKind=null,suppressUntil=0,lastT=0,lastAt=0,dirty=false;
-var APP_V=9;
+var APP_V=10;
 var ytPlayer=null,vid=null,hls=null,members={},pending=null,started=false,lastSrcAt=0,localPlay=false,chatLog=[],joinedState=false,replyTo=null,msgSeq=0,roomAlive=false;
 
 function $(id){return document.getElementById(id);}
@@ -687,38 +687,87 @@ function shrink(file){
     }catch(e){res(null);}
   });
 }
-function rawDataUrl(file){
+function guessType(name,type){
+  if(type&&/^image\//.test(type))return type;
+  var n=String(name||'').toLowerCase();
+  if(/\.webp$/.test(n))return 'image/webp';
+  if(/\.png$/.test(n))return 'image/png';
+  if(/\.jpe?g$/.test(n))return 'image/jpeg';
+  if(/\.gif$/.test(n))return 'image/gif';
+  if(/\.avif$/.test(n))return 'image/avif';
+  if(/\.bmp$/.test(n))return 'image/bmp';
+  return type||'';
+}
+function isImageFile(f){
+  return !!(guessType(f.name,f.type)&&/^image\//.test(guessType(f.name,f.type)));
+}
+function readBuf(file){
   return new Promise(function(res){
-    try{
-      var fr=new FileReader();
-      fr.onload=function(){res(fr.result);};
-      fr.onerror=function(){res(null);};
-      fr.readAsDataURL(file);
-    }catch(e){res(null);}
+    try{var fr=new FileReader();fr.onload=function(){res(fr.result);};fr.onerror=function(){res(null);};fr.readAsArrayBuffer(file);}catch(e){res(null);}
+  });
+}
+function bufB64(buf){
+  var u=new Uint8Array(buf),s='',CH=0x8000;
+  for(var i=0;i<u.length;i+=CH){s+=String.fromCharCode.apply(null,u.subarray(i,i+CH));}
+  return btoa(s);
+}
+function shrink(file){
+  var mt=guessType(file.name,file.type);
+  return readBuf(file).then(function(buf){
+    if(!buf)return null;
+    var blob=new Blob([buf],{type:mt||'application/octet-stream'});
+    var url=URL.createObjectURL(blob);
+    return new Promise(function(res){
+      var img=new Image(),done=false;
+      function fb(){
+        if(done)return;done=true;
+        try{URL.revokeObjectURL(url);}catch(e){}
+        if(mt&&/^image\//.test(mt))res('data:'+mt+';base64,'+bufB64(buf));
+        else res(null);
+      }
+      img.onload=function(){
+        if(done)return;done=true;
+        try{
+          var max=320,w=img.width||1,h=img.height||1;
+          var sc=Math.min(1,max/Math.max(w,h));
+          w=Math.max(1,Math.round(w*sc));h=Math.max(1,Math.round(h*sc));
+          var cv=document.createElement('canvas');cv.width=w;cv.height=h;
+          cv.getContext('2d').drawImage(img,0,0,w,h);
+          var d=cv.toDataURL('image/webp',0.82);
+          if(d.indexOf('data:image/webp')!==0)d=cv.toDataURL('image/png');
+          try{URL.revokeObjectURL(url);}catch(e){}
+          res(d);
+        }catch(e){fb();}
+      };
+      img.onerror=function(){fb();};
+      img.src=url;
+      setTimeout(function(){if(!done)fb();},8000);
+    });
   });
 }
 function addStickerFiles(files){
   var arr=[];for(var i=0;i<files.length;i++)arr.push(files[i]);
   if(!arr.length)return Promise.resolve();
-  var imgs=arr.filter(function(f){return /^image\//.test(f.type||'')||/\.(webp|png|jpe?g|gif|avif)$/i.test(f.name||'');});
-  if(!imgs.length){sys('الملفات دي مش صور — اختار ملفات .webp أو صور من المعرض');return Promise.resolve();}
-  arr=imgs;
-  sys('بيتضاف '+arr.length+' استيكر…');
-  var chain=Promise.resolve(),ok=0;
-  arr.forEach(function(f){
+  var imgs=arr.filter(isImageFile);
+  var skipped=arr.filter(function(f){return !isImageFile(f);});
+  if(skipped.length){
+    sys('مرفض: '+skipped.slice(0,3).map(function(f){return (f.name||'ملف')+(f.type?' ('+f.type+')':'');}).join(', ')+' — مش صورة معروفة');
+  }
+  if(!imgs.length)return Promise.resolve();
+  sys('بيتضاف '+imgs.length+' استيكر…');
+  var chain=Promise.resolve(),ok=0,fail=[];
+  imgs.forEach(function(f){
     chain=chain.then(function(){
       return shrink(f).then(function(u){
-        if(!u&&f.size<400000&&/^image\//.test(f.type||'')){
-          u=rawDataUrl(f);
-        }
-        if(!u)return null;
+        if(!u){fail.push(f.name||'ملف');return null;}
         var id='st'+Date.now()+Math.floor(Math.random()*9999);
         return put('stickers',id,{id:id,img:u,at:Date.now()}).then(function(r){if(r)ok++;});
       });
     });
   });
   return chain.then(function(){
-    sys(ok?('اتضاف '+ok+' استيكر'):'مش عارف أضيف الصور دي');
+    if(ok)sys('اتضاف '+ok+' استيكر');
+    if(fail.length)sys('مش عارف أقرا: '+fail.slice(0,3).join(', '));
     renderStickers();
   });
 }
@@ -1232,7 +1281,7 @@ function boot(){
   showHome();
 }
 
-window.__sawa={err:function(c){onYtError(c);},dbg:function(){return rtcIn;},rtc:function(){var o={};for(var k in rtc){var s=rtc[k];o[k]={role:s.role,state:s.pc?s.pc.connectionState:'-',ice:s.pc?s.pc.iceConnectionState:'-',sent:s.sent,got:s.got};}return o;},stat:function(){return {rx:rxCount,txOk:txOk,txFail:txFail,src:sources.length,mq:mq.length,mqUp:mqUp,mode:mode};},
+window.__sawa={err:function(c){onYtError(c);},addStk:function(fs){return addStickerFiles(fs);},dbg:function(){return rtcIn;},rtc:function(){var o={};for(var k in rtc){var s=rtc[k];o[k]={role:s.role,state:s.pc?s.pc.connectionState:'-',ice:s.pc?s.pc.iceConnectionState:'-',sent:s.sent,got:s.got};}return o;},stat:function(){return {rx:rxCount,txOk:txOk,txFail:txFail,src:sources.length,mq:mq.length,mqUp:mqUp,mode:mode};},
   st:function(){return pState();},tm:function(){return Math.round(pTime());},src:function(){return curSrc;},k:function(){return curKind;},
   p:function(){return mode==='yt'?ytPlayer:vid;},c:function(){return code;},t:function(){return topic;},saved:function(){renderSaved();},list:function(){return metas();}};
 
