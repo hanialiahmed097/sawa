@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b0f14">
 <title>سوا</title>
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -81,8 +81,8 @@
     <button id="btn-play" class="btn small-btn">شغّل</button>
     <button id="btn-pick" class="btn small-btn dl" title="فيديو من الموبايل"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#cfdae8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
     <button id="btn-upload" class="btn small-btn dl" title="ارفع الفيديو وابعت اللينك"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#cfdae8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></button>
-    <input type="file" id="filepick" accept="video/*" style="display:none">
-    <input type="file" id="uploadpick" accept="video/*" style="display:none">
+    <input type="file" id="filepick" style="display:none">
+    <input type="file" id="uploadpick" style="display:none">
   </div>
 
   <div class="chat" id="chat"></div>
@@ -127,7 +127,7 @@
 <script src="mqtt.min.js"></script>
 <script src="hls.min.js"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 <div id="scr-saved" class="screen hidden">
   <header class="bar">
     <button id="btn-saved-back" class="icon">✕</button>
