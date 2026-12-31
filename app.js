@@ -221,14 +221,16 @@ function ytWarn(msg){
 }
 function ytWarnHide(){var w=$('ytwarn');if(w)w.classList.add('hidden');}
 function ytAllow(){try{var fr=document.getElementById('ytframe');if(fr&&fr.tagName==='IFRAME'){fr.setAttribute('allow','autoplay; encrypted-media; fullscreen; picture-in-picture');}}catch(e){}}
+var ytErr=false;
 function onYtError(c){
+  ytErr=true;
   if(c===2||c===5){ytWarn('لينك يوتيوب ده مش شغال — جرب لينك تاني');}
   else if(c===100){ytWarn('الفيديو ده مش موجود أو اتشال من يوتيوب');}
   else{ytWarn('الفيديو ده مقيد بالعمر، يوتيوب مش بيسمح بتشغيله جوه التطبيقات — افتحه على يوتيوب');}
   try{sys('مش عارف أشغل الفيديو ده جوه التطبيق');}catch(e){}
 }
 function ytHealth(){
-  if(mode!=='yt'||!ytPlayer)return;
+  if(mode!=='yt'||!ytPlayer||ytErr)return;
   try{
     var d=ytPlayer.getDuration?ytPlayer.getDuration():0;
     if(!d||d<=0){ytWarn('لو الفيديو ده مقيد بالعمر، يوتيوب مش بيسمح بتشغيله جوه التطبيقات — افتحه على يوتيوب');}
@@ -267,7 +269,7 @@ function startYT(id,pos,play){
   if(!window.YT||!window.YT.Player){setTimeout(function(){startYT(id,pos,play);},400);return;}
   var host=document.createElement('div');host.id='ytframe';
   $('player-box').insertBefore(host,$('placeholder').nextSibling);
-  ytWarnHide();
+  ytWarnHide();ytErr=false;
   ytPlayer=new YT.Player('ytframe',{
     videoId:id,
     playerVars:{autoplay:play?1:0,start:Math.floor(pos||0),playsinline:1,rel:0,modestbranding:1,hl:'ar',cc_lang_pref:'ar',origin:location.origin},
@@ -892,7 +894,7 @@ function boot(){
   showHome();
 }
 
-window.__sawa={stat:function(){return {rx:rxCount,txOk:txOk,txFail:txFail,src:sources.length,mq:mq.length,mqUp:mqUp,mode:mode};},
+window.__sawa={err:function(c){onYtError(c);},stat:function(){return {rx:rxCount,txOk:txOk,txFail:txFail,src:sources.length,mq:mq.length,mqUp:mqUp,mode:mode};},
   st:function(){return pState();},tm:function(){return Math.round(pTime());},src:function(){return curSrc;},k:function(){return curKind;},
   p:function(){return mode==='yt'?ytPlayer:vid;},c:function(){return code;},t:function(){return topic;},saved:function(){renderSaved();},list:function(){return metas();}};
 
