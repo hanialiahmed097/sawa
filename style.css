@@ -113,3 +113,14 @@ body{overflow:hidden}
 .ytwarn .yw-text{color:#e9eef5;font-size:14px;line-height:1.8;max-width:94%}
 .ytwarn .yw-btn{background:#ff4d6d;color:#fff;text-decoration:none;border-radius:999px;padding:10px 18px;font-size:14px;font-weight:700}
 .ytwarn .yw-x{position:absolute;top:6px;left:8px;background:transparent;border:0;color:#8b9bb0;font-size:18px;padding:6px}
+
+.stk-btn{font-size:18px;padding:0 10px;line-height:1}
+.stkpanel{position:fixed;left:0;right:0;bottom:56px;max-height:46vh;background:#101820;border-top:1px solid #1e2b3a;display:flex;flex-direction:column;z-index:9;border-radius:14px 14px 0 0}
+.stk-head{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #1b2735;color:#cfdae8;font-size:13px}
+.stk-head span{flex:1}
+.stklist{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px;overflow-y:auto}
+.stk-item{position:relative}
+.stk-item img{width:100%;aspect-ratio:1/1;object-fit:contain;background:#0b0f14;border-radius:10px}
+.stk-del{position:absolute;top:-6px;left:-6px;background:#ff4d6d;color:#fff;border:0;border-radius:999px;width:20px;height:20px;font-size:11px;line-height:20px;padding:0}
+.stk-empty{grid-column:1/-1;color:#8b9bb0;font-size:12.5px;line-height:1.9;text-align:center;padding:14px 8px}
+.msg img.stk{max-width:130px;max-height:130px;display:block;margin-top:4px;border-radius:8px}
