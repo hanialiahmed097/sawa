@@ -124,3 +124,9 @@ body{overflow:hidden}
 .stk-del{position:absolute;top:-6px;left:-6px;background:#ff4d6d;color:#fff;border:0;border-radius:999px;width:20px;height:20px;font-size:11px;line-height:20px;padding:0}
 .stk-empty{grid-column:1/-1;color:#8b9bb0;font-size:12.5px;line-height:1.9;text-align:center;padding:14px 8px}
 .msg img.stk{max-width:130px;max-height:130px;display:block;margin-top:4px;border-radius:8px}
+
+.stkhelp{padding:10px 12px;border-bottom:1px solid #1b2735;color:#cfdae8;font-size:12.5px;line-height:1.9}
+.sh-title{font-weight:700;margin-bottom:4px;color:#e9eef5}
+.sh-steps{margin:0;padding-inline-start:18px}
+.sh-steps b{color:#ffb3c1}
+.sh-note{color:#8b9bb0;margin:6px 0 8px}
