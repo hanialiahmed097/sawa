@@ -108,3 +108,8 @@ body{overflow:hidden}
 
 .card{position:relative}
 .cardel{position:absolute;top:8px;left:8px;background:#1a2431;border:0;color:#ff8fa0;width:26px;height:26px;border-radius:8px;font-size:12px;font-family:inherit}
+
+.ytwarn{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(6,9,13,.92);z-index:7;padding:16px;text-align:center}
+.ytwarn .yw-text{color:#e9eef5;font-size:14px;line-height:1.8;max-width:94%}
+.ytwarn .yw-btn{background:#ff4d6d;color:#fff;text-decoration:none;border-radius:999px;padding:10px 18px;font-size:14px;font-weight:700}
+.ytwarn .yw-x{position:absolute;top:6px;left:8px;background:transparent;border:0;color:#8b9bb0;font-size:18px;padding:6px}
