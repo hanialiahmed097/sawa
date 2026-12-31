@@ -7,7 +7,7 @@ var mq=[],mqUp=0,sources=[],seq=0,txOk=0,txFail=0,rxCount=0;
 var me={id:rand(8),name:''};
 var topic='',code='',seen={},isHost=false;
 var mode=null,ready=false,curSrc=null,curKind=null,suppressUntil=0,lastT=0,lastAt=0,dirty=false;
-var APP_V=11;
+var APP_V=12;
 var ytPlayer=null,vid=null,hls=null,members={},pending=null,started=false,lastSrcAt=0,localPlay=false,chatLog=[],joinedState=false,replyTo=null,msgSeq=0,roomAlive=false;
 
 function $(id){return document.getElementById(id);}
@@ -1197,6 +1197,10 @@ function bind(){
     if(!f)return;
     this.value='';
     if(!code){sys('ادخل غرفة الأول');return;}
+    if(!/\.(mp4|webm|m4v|mov|mkv|ogv|3gp)$/i.test(f.name||'')&&!/^video\//.test(f.type||'')){
+      sys('الملف ده مش فيديو: '+(f.name||'')+' — اختار ملف فيديو');
+      return;
+    }
     shareLocalVideo(f);
   });
   var bu=$('btn-upload'),up=$('uploadpick');
@@ -1205,6 +1209,10 @@ function bind(){
     var f=this.files&&this.files[0];
     this.value='';
     if(!f)return;
+    if(!/\.(mp4|webm|m4v|mov|mkv|ogv|3gp)$/i.test(f.name||'')&&!/^video\//.test(f.type||'')){
+      sys('الملف ده مش فيديو: '+(f.name||'')+' — اختار ملف فيديو');
+      return;
+    }
     uploadAndShare(f);
   });
   var bc=$('btn-copy'); if(bc)bc.onclick=function(){
@@ -1272,7 +1280,12 @@ function boot(){
     }).catch(function(){});
   }catch(e){}
   bind();
-  if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(function(){});}catch(e){}}
+  try{
+    if('serviceWorker' in navigator){
+      navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){try{r.unregister();}catch(e){}});}).catch(function(){});
+      if(window.caches&&caches.keys){caches.keys().then(function(ks){ks.forEach(function(k){try{caches.delete(k);}catch(e){}});}).catch(function(){});}
+    }
+  }catch(e){}
   var nm='';
   try{nm=localStorage.getItem('sawa_name')||'';}catch(e){}
   var q=new URLSearchParams(location.search).get('r');
