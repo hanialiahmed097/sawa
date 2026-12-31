@@ -7,7 +7,7 @@ var mq=[],mqUp=0,sources=[],seq=0,txOk=0,txFail=0,rxCount=0;
 var me={id:rand(8),name:''};
 var topic='',code='',seen={},isHost=false;
 var mode=null,ready=false,curSrc=null,curKind=null,suppressUntil=0,lastT=0,lastAt=0,dirty=false;
-var APP_V=10;
+var APP_V=11;
 var ytPlayer=null,vid=null,hls=null,members={},pending=null,started=false,lastSrcAt=0,localPlay=false,chatLog=[],joinedState=false,replyTo=null,msgSeq=0,roomAlive=false;
 
 function $(id){return document.getElementById(id);}
@@ -1035,6 +1035,7 @@ function showHome(){
   $('scr-start').classList.remove('hidden');
   $('scr-room').classList.add('hidden');
   $('scr-saved').classList.add('hidden');
+  try{var ve=document.getElementById('ver');if(ve)ve.textContent='نسخة '+APP_V;}catch(e){}
   var nm='';
   try{nm=localStorage.getItem('sawa_name')||'';}catch(e){}
   if(!nm){$('firstrun').classList.remove('hidden');$('home').classList.add('hidden');return;}
@@ -1261,7 +1262,11 @@ function boot(){
       var v=parseInt(String(t||'').trim(),10);
       if(v&&v>APP_V){
         try{
-          if(!sessionStorage.getItem('sawa_up_'+v)){sessionStorage.setItem('sawa_up_'+v,'1');location.reload();}
+          if(!sessionStorage.getItem('sawa_up_'+v)){
+            sessionStorage.setItem('sawa_up_'+v,'1');
+            location.replace(location.pathname+'?v='+v);
+            return;
+          }
         }catch(e){}
       }
     }).catch(function(){});
