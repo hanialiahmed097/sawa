@@ -166,6 +166,12 @@ function onMsg(m){
     if(members[m.i]){sys((members[m.i].n||'حد')+' خرج');delete members[m.i];renderMembers();}
   }else if(m.t==='v'){
     applyRemote(m);
+  }else if(m.t==='rtc'){
+    if(m.to&&m.to!==me.id)return;
+    if(m.offer)answerOffer(m);else if(m.answer){var _st=rtc[rtcKey(m.sid,m.i)];if(_st&&_st.pc){try{_st.pc.setRemoteDescription(new RTCSessionDescription(m.answer));}catch(e){}}}
+  }else if(m.t==='ice'){
+    if(m.to&&m.to!==me.id)return;
+    addIce(m);
   }else if(m.t==='x'){
     roomClosed();
   }else if(m.t==='c'){
@@ -295,6 +301,14 @@ function startYT(id,pos,play){
 }
 
 function startFile(url,pos,play){
+  if(String(url).indexOf('xfer:')===0){
+    var _sid=String(url).slice(5);
+    var _x=xfers[_sid];
+    if(_x&&_x.url){realStartFile(_x.url,pos,play);return;}
+    pendingXfer={sid:_sid,pos:pos,play:play};
+    sys('الفيديو ده اتبعت من موبايل حد تاني — بستناه…');
+    return;
+  }
   if(String(url).indexOf('blob:')===0){realStartFile(url,pos,play);return;}
   if(window.SawaBridge){
     try{
@@ -443,6 +457,109 @@ function seekBy(d){
   setTimeout(function(){pubState();},1300);
 }
 
+/* ---------- phone video transfer (WebRTC) ---------- */
+var xfers={},rtc={},pendingXfer=null;
+var RTC_CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]};
+function rtcKey(sid,peer){return sid+'@'+peer;}
+function newSid(){return 'x'+Date.now().toString(36)+Math.floor(Math.random()*999);}
+function peerIds(){var out=[];for(var k in members){if(k!==me.id)out.push(k);}return out;}
+function shareLocalVideo(file){
+  var sid=newSid();
+  var url=URL.createObjectURL(file);
+  xfers[sid]={url:url,name:file.name,size:file.size};
+  var peers=peerIds();
+  loadSource('file','xfer:'+sid,0,true);
+  sys('بشتغل من الموبايل: '+file.name);
+  if(!peers.length)return;
+  sys('بنقل الفيديو للغرفة ('+fmtSize(file.size)+')…');
+  peers.forEach(function(pid){offerTo(pid,sid,file);});
+}
+function fmtSize(n){
+  try{
+    if(n>1024*1024*1024)return (n/1073741824).toFixed(1)+' جيجا';
+    if(n>1024*1024)return Math.round(n/1048576)+' ميجا';
+    return Math.round(n/1024)+' كيلو';
+  }catch(e){return '';}
+}
+function offerTo(pid,sid,file){
+  try{
+    var pc=new RTCPeerConnection(RTC_CFG);
+    var st={pc:pc,sid:sid,peer:pid,file:file,sent:0,role:'send'};
+    rtc[rtcKey(sid,pid)]=st;
+    var dc=pc.createDataChannel('f',{ordered:true});
+    st.dc=dc;
+    dc.binaryType='arraybuffer';
+    dc.bufferedAmountLowThreshold=1048576;
+    dc.onopen=function(){st.open=true;streamFile(st);};
+    dc.onclose=function(){try{pc.close();}catch(e){}delete rtc[rtcKey(sid,pid)];};
+    pc.onicecandidate=function(e){if(e.candidate)pub({t:'ice',to:pid,sid:sid,c:e.candidate});};
+    pc.createOffer().then(function(o){return pc.setLocalDescription(o);}).then(function(){
+      pub({t:'rtc',to:pid,sid:sid,offer:{type:pc.localDescription.type,sdp:pc.localDescription.sdp},name:file.name,size:file.size,ftype:file.type||'video/mp4'});
+    }).catch(function(){});
+    setTimeout(function(){
+      if(!st.open&&st.sent===0){sys('مش قادر أنقل الفيديو للغرفة — جرب تعمل الغرفة على نفس الواي فاي، أو ابعت اللينك بدل الملف.');}
+    },20000);
+  }catch(e){}
+}
+function streamFile(st){
+  var CH=16384;
+  function pump(){
+    try{
+      while(st.sent<st.file.size){
+        if(st.dc.bufferedAmount>4194304){
+          st.dc.onbufferedamountlow=function(){st.dc.onbufferedamountlow=null;pump();};
+          return;
+        }
+        var end=Math.min(st.sent+CH,st.file.size);
+        st.dc.send(st.file.slice(st.sent,end));
+        st.sent=end;
+      }
+    }catch(e){}
+  }
+  pump();
+}
+function answerOffer(m){
+  try{
+    var pc=new RTCPeerConnection(RTC_CFG);
+    var st={pc:pc,sid:m.sid,peer:m.i,chunks:[],got:0,size:m.size||0,name:m.name||'فيديو',ftype:m.ftype||'video/mp4',role:'recv'};
+    rtc[rtcKey(m.sid,m.i)]=st;
+    pc.onicecandidate=function(e){if(e.candidate)pub({t:'ice',to:m.i,sid:m.sid,c:e.candidate});};
+    pc.ondatachannel=function(ev){
+      var dc=ev.channel;st.dc=dc;dc.binaryType='arraybuffer';
+      sys((m.n||'حد')+' بيبعت فيديو ('+fmtSize(st.size)+')…');
+      dc.onmessage=function(e){
+        try{
+          st.chunks.push(e.data);st.got+=(e.data.byteLength||e.data.size||0);
+          var pct=st.size?Math.min(100,Math.floor(st.got*100/st.size)):0;
+          if(pct>=st.lastPct0+10||pct===100){st.lastPct0=pct;sys('بيتنقل '+pct+'%');}
+          if(st.size&&st.got>=st.size)finishXfer(st,m);
+        }catch(x){}
+      };
+    };
+    pc.setRemoteDescription(new RTCSessionDescription(m.offer)).then(function(){return pc.createAnswer();}).then(function(ans){return pc.setLocalDescription(ans);}).then(function(){
+      pub({t:'rtc',to:m.i,sid:m.sid,answer:{type:pc.localDescription.type,sdp:pc.localDescription.sdp}});
+    }).catch(function(){});
+  }catch(e){}
+}
+function finishXfer(st,m){
+  if(st.done)return;st.done=true;
+  try{
+    var blob=new Blob(st.chunks,{type:st.ftype});
+    var url=URL.createObjectURL(blob);
+    xfers[st.sid]={url:url,name:st.name,size:st.size};
+    sys('وصل الفيديو: '+st.name);
+    try{st.pc.close();}catch(e){}
+    if(pendingXfer&&pendingXfer.sid===st.sid){
+      var p=pendingXfer;pendingXfer=null;
+      realStartFile(url,p.pos,p.play);
+    }
+  }catch(e){}
+}
+function addIce(m){
+  var st=rtc[rtcKey(m.sid,m.i)];
+  if(st&&st.pc){try{st.pc.addIceCandidate(new RTCIceCandidate(m.c));}catch(e){}}
+}
+
 /* ---------- stickers ---------- */
 function loadStickers(){
   return idb().then(function(db){
@@ -481,6 +598,16 @@ function shrink(file){
     }catch(e){res(null);}
   });
 }
+function rawDataUrl(file){
+  return new Promise(function(res){
+    try{
+      var fr=new FileReader();
+      fr.onload=function(){res(fr.result);};
+      fr.onerror=function(){res(null);};
+      fr.readAsDataURL(file);
+    }catch(e){res(null);}
+  });
+}
 function addStickerFiles(files){
   var arr=[];for(var i=0;i<files.length;i++)arr.push(files[i]);
   if(!arr.length)return Promise.resolve();
@@ -489,6 +616,9 @@ function addStickerFiles(files){
   arr.forEach(function(f){
     chain=chain.then(function(){
       return shrink(f).then(function(u){
+        if(!u&&f.size<400000&&/^image\//.test(f.type||'')){
+          u=rawDataUrl(f);
+        }
         if(!u)return null;
         var id='st'+Date.now()+Math.floor(Math.random()*9999);
         return put('stickers',id,{id:id,img:u,at:Date.now()}).then(function(r){if(r)ok++;});
@@ -923,11 +1053,9 @@ function bind(){
   var fp=$('filepick'); if(fp)fp.addEventListener('change',function(){
     var f=this.files&&this.files[0];
     if(!f)return;
-    localPlay=true;
-    $('scr-room').classList.remove('hidden');
-    loadSource('file',URL.createObjectURL(f),0,true);
-    sys('بشتغل من الموبايل: '+f.name);
     this.value='';
+    if(!code){sys('ادخل غرفة الأول');return;}
+    shareLocalVideo(f);
   });
   var bc=$('btn-copy'); if(bc)bc.onclick=function(){
     try{navigator.clipboard.writeText(code);}catch(e){}
@@ -968,6 +1096,9 @@ function bind(){
   if(sa&&sp)sa.onclick=function(){sp.value='';sp.click();};
   if(sp)sp.onchange=function(){addStickerFiles(sp.files);};
   var sc=$('stk-close');if(sc)sc.onclick=hideStk;
+  var wa=$('stk-wa'),hp=$('stkhelp');
+  if(wa&&hp)wa.onclick=function(){hp.classList.toggle('hidden');};
+  var hok=$('stkhelp-ok');if(hok&&hp)hok.onclick=function(){hp.classList.add('hidden');};
   $('msg').addEventListener('keydown',function(e){if(e.key==='Enter')send();});
   $('url').addEventListener('keydown',function(e){if(e.key==='Enter')$('btn-play').click();});
   var rb=$('rb-close');
@@ -991,7 +1122,7 @@ function boot(){
   showHome();
 }
 
-window.__sawa={err:function(c){onYtError(c);},stat:function(){return {rx:rxCount,txOk:txOk,txFail:txFail,src:sources.length,mq:mq.length,mqUp:mqUp,mode:mode};},
+window.__sawa={err:function(c){onYtError(c);},rtc:function(){var o={};for(var k in rtc){var s=rtc[k];o[k]={role:s.role,state:s.pc?s.pc.connectionState:'-',ice:s.pc?s.pc.iceConnectionState:'-',sent:s.sent,got:s.got};}return o;},stat:function(){return {rx:rxCount,txOk:txOk,txFail:txFail,src:sources.length,mq:mq.length,mqUp:mqUp,mode:mode};},
   st:function(){return pState();},tm:function(){return Math.round(pTime());},src:function(){return curSrc;},k:function(){return curKind;},
   p:function(){return mode==='yt'?ytPlayer:vid;},c:function(){return code;},t:function(){return topic;},saved:function(){renderSaved();},list:function(){return metas();}};
 
