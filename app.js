@@ -931,7 +931,7 @@ function bind(){
   });
   var bc=$('btn-copy'); if(bc)bc.onclick=function(){
     try{navigator.clipboard.writeText(code);}catch(e){}
-    var el=$('btn-copy');el.textContent='✓';setTimeout(function(){el.textContent='⧉';},1200);
+    var el=$('btn-copy');el.textContent='تم';setTimeout(function(){el.textContent='⧉';},1200);
     sys('الكود اتنسخ: '+code);
   };
   $('btn-play').onclick=function(){
