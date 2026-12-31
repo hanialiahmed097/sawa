@@ -220,6 +220,7 @@ function ytWarn(msg){
   w.classList.remove('hidden');
 }
 function ytWarnHide(){var w=$('ytwarn');if(w)w.classList.add('hidden');}
+function ytAllow(){try{var fr=document.getElementById('ytframe');if(fr&&fr.tagName==='IFRAME'){fr.setAttribute('allow','autoplay; encrypted-media; fullscreen; picture-in-picture');}}catch(e){}}
 function onYtError(c){
   if(c===2||c===5){ytWarn('لينك يوتيوب ده مش شغال — جرب لينك تاني');}
   else if(c===100){ytWarn('الفيديو ده مش موجود أو اتشال من يوتيوب');}
@@ -272,7 +273,7 @@ function startYT(id,pos,play){
     playerVars:{autoplay:play?1:0,start:Math.floor(pos||0),playsinline:1,rel:0,modestbranding:1,hl:'ar',cc_lang_pref:'ar',origin:location.origin},
     events:{
       onReady:function(){ready=true;if(pos>0){try{ytPlayer.seekTo(pos,true);}catch(e){}}
-        try{var fr=$('ytframe')&&$('ytframe').querySelector('iframe');if(fr)fr.setAttribute('allow','autoplay; encrypted-media; fullscreen; picture-in-picture');}catch(e){}
+        ytAllow();
         if(play){try{ytPlayer.playVideo();}catch(e){}}
         if(pending){var p=pending;pending=null;applyRemote(p);}
         setTimeout(checkAutoplay,2000);
@@ -281,6 +282,9 @@ function startYT(id,pos,play){
       onError:function(ev){onYtError(ev.data);}
     }
   });
+  ytAllow();
+  setTimeout(ytAllow,600);
+  setTimeout(ytAllow,2500);
 }
 
 function startFile(url,pos,play){
