@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b0f14">
 <title>سوا</title>
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -97,7 +97,18 @@
   <div id="stkpanel" class="stkpanel hidden">
     <div class="stk-head"><span>استيكراتي</span>
       <button id="stk-add" class="btn small-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" style="vertical-align:-2px"><path d="M12 5v14M5 12h14"/></svg> إضافة</button>
+      <button id="stk-wa" class="btn small-btn ghost">استيكرات واتساب</button>
       <button id="stk-close" class="rb-x">✕</button>
+    </div>
+    <div id="stkhelp" class="stkhelp hidden">
+      <div class="sh-title">هات استيكرات واتساب من موبايلك</div>
+      <ol class="sh-steps">
+        <li>دوس «إضافة» واختار <b>الملفات</b> (مش الصور).</li>
+        <li>من القايمة: <b>Android</b> ← <b>media</b> ← <b>com.whatsapp</b> ← <b>WhatsApp</b> ← <b>Media</b> ← <b>WhatsApp Stickers</b>.</li>
+        <li>اختار اللي عايزه (أكتر من واحد عادي) وهيتحفظ عندك.</li>
+      </ol>
+      <div class="sh-note">الاستيكر المتحرك بيتسجل أول صورة منه وبيتبعت ثابت.</div>
+      <button id="stkhelp-ok" class="btn small-btn">تمام</button>
     </div>
     <div id="stklist" class="stklist"></div>
     <input type="file" id="stkpick" accept="image/*" multiple style="display:none">
@@ -113,7 +124,7 @@
 <script src="mqtt.min.js"></script>
 <script src="hls.min.js"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 <div id="scr-saved" class="screen hidden">
   <header class="bar">
     <button id="btn-saved-back" class="icon">✕</button>
