@@ -1,4 +1,4 @@
-var CACHE='sawa-v9';
+var CACHE='sawa-v10';
 var SHELL=['./','./index.html','./app.js','./style.css','./mqtt.min.js','./hls.min.js','./manifest.json','./icon-192.png'];
 self.addEventListener('install',function(e){
   self.skipWaiting();
