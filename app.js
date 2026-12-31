@@ -85,7 +85,7 @@ function renderMsg(m){
     var qtext=alive?(m.r.x||''):'رسالة اتحذفت';
     html+='<div class="quote" data-target="'+(m.r.mid||'')+'"><b>'+esc(m.r.n||'')+'</b><span>'+esc(String(qtext).slice(0,90))+'</span></div>';
   }
-  html+='<div class="who">'+esc(m.n||'')+'</div>'+esc(m.x||'');
+  html+='<div class="who">'+esc(m.n||'')+'</div>'+(m.img?'<img class="stk" src="'+esc(m.img)+'" alt="sticker">':esc(m.x||''));
   d.innerHTML=html;
   var q=d.querySelector('.quote');
   if(q){q.onclick=function(ev){ev.stopPropagation();jumpTo(q.getAttribute('data-target'));};}
@@ -141,7 +141,11 @@ function setReply(m){
 }
 function clearReply(){replyTo=null;var b=$('replybar');if(b)b.classList.add('hidden');}
 function chatPub(){
-  var body=JSON.stringify({t:'cl',msgs:chatLog.slice(-30)});
+  var _snap=chatLog.slice(-30).map(function(m,i,arr){
+    if(m.img&&i<arr.length-3){var c={};for(var k in m)c[k]=m[k];delete c.img;if(!c.x)c.x='استيكر';return c;}
+    return m;
+  });
+  var body=JSON.stringify({t:'cl',msgs:_snap});
   for(var j=0;j<mq.length;j++){try{if(mq[j].connected)mq[j].publish(topic+'/chat',body,{qos:0,retain:true});}catch(e){}}
 }
 
@@ -166,6 +170,7 @@ function onMsg(m){
     roomClosed();
   }else if(m.t==='c'){
     var cm={n:m.n||'?',x:String(m.x||''),mine:false,at:m.at||now(),mid:m.mid||newMid()};
+    if(m.img)cm.img=String(m.img);
     var dup=false;for(var di=0;di<chatLog.length;di++){if(chatLog[di].mid===cm.mid){dup=true;break;}}
     if(dup)return;
     if(m.r)cm.r=m.r;
@@ -438,6 +443,92 @@ function seekBy(d){
   setTimeout(function(){pubState();},1300);
 }
 
+/* ---------- stickers ---------- */
+function loadStickers(){
+  return idb().then(function(db){
+    return new Promise(function(res){
+      if(!db){res([]);return;}
+      try{
+        var t=db.transaction('stickers','readonly');var st=t.objectStore('stickers');var out=[];
+        st.openCursor().onsuccess=function(e){var c=e.target.result;if(c){out.push(c.value);c.continue();}else{res(out);}};
+      }catch(e){res([]);}
+    });
+  });
+}
+function shrink(file){
+  return new Promise(function(res){
+    try{
+      var fr=new FileReader();
+      fr.onload=function(){
+        var img=new Image();
+        img.onload=function(){
+          try{
+            var max=320,w=img.width,h=img.height;
+            var sc=Math.min(1,max/Math.max(w,h));
+            w=Math.round(w*sc);h=Math.round(h*sc);
+            var cv=document.createElement('canvas');cv.width=w;cv.height=h;
+            cv.getContext('2d').drawImage(img,0,0,w,h);
+            var d=cv.toDataURL('image/webp',0.82);
+            if(d.indexOf('data:image/webp')!==0)d=cv.toDataURL('image/png');
+            res(d);
+          }catch(e){res(null);}
+        };
+        img.onerror=function(){res(null);};
+        img.src=fr.result;
+      };
+      fr.onerror=function(){res(null);};
+      fr.readAsDataURL(file);
+    }catch(e){res(null);}
+  });
+}
+function addStickerFiles(files){
+  var arr=[];for(var i=0;i<files.length;i++)arr.push(files[i]);
+  if(!arr.length)return Promise.resolve();
+  sys('بيتضاف '+arr.length+' استيكر…');
+  var chain=Promise.resolve(),ok=0;
+  arr.forEach(function(f){
+    chain=chain.then(function(){
+      return shrink(f).then(function(u){
+        if(!u)return null;
+        var id='st'+Date.now()+Math.floor(Math.random()*9999);
+        return put('stickers',id,{id:id,img:u,at:Date.now()}).then(function(r){if(r)ok++;});
+      });
+    });
+  });
+  return chain.then(function(){
+    sys(ok?('اتضاف '+ok+' استيكر'):'مش عارف أضيف الصور دي');
+    renderStickers();
+  });
+}
+function renderStickers(){
+  loadStickers().then(function(list){
+    var box=$('stklist');if(!box)return;
+    box.innerHTML='';
+    if(!list.length){
+      box.innerHTML='<div class="stk-empty">مفيش استيكرات لسه — دوس «إضافة» واختار صور من موبايلك (أو من فولدر استيكرات واتساب).</div>';
+      return;
+    }
+    list.sort(function(a,b){return (a.at||0)-(b.at||0);});
+    list.forEach(function(s){
+      var d=document.createElement('div');d.className='stk-item';
+      var im=document.createElement('img');im.src=s.img;
+      im.onclick=function(){sendSticker(s.img);hideStk();};
+      var x=document.createElement('button');x.className='stk-del';x.textContent='✕';
+      x.onclick=function(ev){ev.stopPropagation();del('stickers',s.id).then(renderStickers);};
+      d.appendChild(im);d.appendChild(x);box.appendChild(d);
+    });
+  });
+}
+function hideStk(){var p=$('stkpanel');if(p)p.classList.add('hidden');}
+function sendSticker(url){
+  var m={n:me.name,x:'',img:url,mine:true,at:now(),mid:newMid()};
+  if(replyTo)m.r={mid:replyTo.mid,n:replyTo.n,x:replyTo.x||'استيكر'};
+  chatLog.push(m);if(chatLog.length>100)chatLog.shift();
+  renderMsg(m);saveState();chatPub();
+  pub({t:'c',x:'',img:url,mid:m.mid,r:m.r});
+  clearReply();
+}
+
 /* ---------- chat ---------- */
 function addChat(who,text,mine,extra){
   var m={n:who,x:text,mine:!!mine,at:now(),mid:newMid()};
@@ -462,8 +553,8 @@ function idb(){
   return new Promise(function(res){
     if(DB){res(DB);return;}
     try{
-      var r=indexedDB.open('sawa_store',1);
-      r.onupgradeneeded=function(){var db=r.result;if(!db.objectStoreNames.contains('files'))db.createObjectStore('files');if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta');};
+      var r=indexedDB.open('sawa_store',2);
+      r.onupgradeneeded=function(){var db=r.result;if(!db.objectStoreNames.contains('files'))db.createObjectStore('files');if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta');if(!db.objectStoreNames.contains('stickers'))db.createObjectStore('stickers');};
       r.onsuccess=function(){DB=r.result;res(DB);};
       r.onerror=function(){res(null);};
     }catch(e){res(null);}
@@ -871,6 +962,12 @@ function bind(){
     clearReply();
   }
   $('btn-send').onclick=send;
+  var bs=$('btn-stk');
+  if(bs)bs.onclick=function(){var p=$('stkpanel');if(!p)return;if(p.classList.contains('hidden')){p.classList.remove('hidden');renderStickers();}else{hideStk();}};
+  var sa=$('stk-add'),sp=$('stkpick');
+  if(sa&&sp)sa.onclick=function(){sp.value='';sp.click();};
+  if(sp)sp.onchange=function(){addStickerFiles(sp.files);};
+  var sc=$('stk-close');if(sc)sc.onclick=hideStk;
   $('msg').addEventListener('keydown',function(e){if(e.key==='Enter')send();});
   $('url').addEventListener('keydown',function(e){if(e.key==='Enter')$('btn-play').click();});
   var rb=$('rb-close');
