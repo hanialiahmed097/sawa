@@ -7,6 +7,7 @@ var mq=[],mqUp=0,sources=[],seq=0,txOk=0,txFail=0,rxCount=0;
 var me={id:rand(8),name:''};
 var topic='',code='',seen={},isHost=false;
 var mode=null,ready=false,curSrc=null,curKind=null,suppressUntil=0,lastT=0,lastAt=0,dirty=false;
+var APP_V=9;
 var ytPlayer=null,vid=null,hls=null,members={},pending=null,started=false,lastSrcAt=0,localPlay=false,chatLog=[],joinedState=false,replyTo=null,msgSeq=0,roomAlive=false;
 
 function $(id){return document.getElementById(id);}
@@ -461,6 +462,22 @@ function seekBy(d){
 /* ---------- phone video transfer (WebRTC) ---------- */
 var xfers={},rtc={},pendingXfer=null,xferDone={},rtcIn={off:0,ans:0,ice:0,err:''};
 var RTC_CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]};
+var TURN_ENDPOINT='';
+var iceReady=null;
+function loadIce(){
+  if(iceReady)return iceReady;
+  iceReady=new Promise(function(res){
+    if(!TURN_ENDPOINT){res(RTC_CFG.iceServers);return;}
+    fetch(TURN_ENDPOINT).then(function(r){return r.json();}).then(function(d){
+      var list=(d&&d.iceServers)||[];
+      if(list.length)RTC_CFG.iceServers=RTC_CFG.iceServers.concat(list);
+      res(RTC_CFG.iceServers);
+    }).catch(function(){res(RTC_CFG.iceServers);});
+  });
+  return iceReady;
+}
+function offerTo(pid,sid,file){loadIce().then(function(){offerTo2(pid,sid,file);});}
+function answerOffer(m){loadIce().then(function(){answerOffer2(m);});}
 function rtcKey(sid,peer){return sid+'@'+peer;}
 function newSid(){return 'x'+Date.now().toString(36)+Math.floor(Math.random()*999);}
 function peerIds(){var out=[];for(var k in members){if(k!==me.id)out.push(k);}return out;}
@@ -494,7 +511,28 @@ function fmtSize(n){
     return Math.round(n/1024)+' كيلو';
   }catch(e){return '';}
 }
-function offerTo(pid,sid,file){
+function connPath(pc,cb){
+  try{
+    pc.getStats(null).then(function(s){
+      var pairs={},cands={},sel=null;
+      s.forEach(function(r){
+        if(r.type==='candidate-pair')pairs[r.id]=r;
+        else if(r.type==='local-candidate')cands[r.id]=r;
+      });
+      for(var k in pairs){if(pairs[k].selected||pairs[k].state==='succeeded'){sel=pairs[k];break;}}
+      var t='';
+      if(sel&&cands[sel.localCandidateId])t=cands[sel.localCandidateId].candidateType||'';
+      cb(t);
+    }).catch(function(){cb('');});
+  }catch(e){cb('');}
+}
+function pathName(t){
+  if(t==='relay')return 'عن طريق سيرفر TURN';
+  if(t==='srflx'||t==='prflx')return 'مباشر (STUN)';
+  if(t==='host')return 'مباشر';
+  return 'اتصال';
+}
+function offerTo2(pid,sid,file){
   try{
     var pc=new RTCPeerConnection(RTC_CFG);
     var st={pc:pc,sid:sid,peer:pid,file:file,sent:0,role:'send'};
@@ -503,7 +541,7 @@ function offerTo(pid,sid,file){
     st.dc=dc;
     dc.binaryType='arraybuffer';
     dc.bufferedAmountLowThreshold=1048576;
-    dc.onopen=function(){st.open=true;streamFile(st);};
+    dc.onopen=function(){st.open=true;connPath(pc,function(t){sys('النقل بدأ — '+pathName(t));});streamFile(st);};
     dc.onclose=function(){try{pc.close();}catch(e){}delete rtc[rtcKey(sid,pid)];};
     pc.onicecandidate=function(e){if(e.candidate)pub({t:'ice',to:pid,sid:sid,c:e.candidate});};
     pc.createOffer().then(function(o){return pc.setLocalDescription(o);}).then(function(){
@@ -535,7 +573,7 @@ function streamFile(st){
   }
   pump();
 }
-function answerOffer(m){
+function answerOffer2(m){
   try{
     var pc=new RTCPeerConnection(RTC_CFG);
     var st={pc:pc,sid:m.sid,peer:m.i,chunks:[],got:0,size:m.size||0,name:m.name||'فيديو',ftype:m.ftype||'video/mp4',role:'recv'};
@@ -544,6 +582,7 @@ function answerOffer(m){
     pc.ondatachannel=function(ev){
       var dc=ev.channel;st.dc=dc;dc.binaryType='arraybuffer';
       sys((m.n||'حد')+' بيبعت فيديو ('+fmtSize(st.size)+')…');
+      connPath(pc,function(t){if(t)sys('طريق النقل: '+pathName(t));});
       dc.onmessage=function(e){
         try{
           st.chunks.push(e.data);st.got+=(e.data.byteLength||e.data.size||0);
@@ -575,6 +614,39 @@ function finishXfer(st,m){
 function addIce(m){
   var st=rtc[rtcKey(m.sid,m.i)];
   if(st&&st.pc){try{st.pc.addIceCandidate(new RTCIceCandidate(m.c));}catch(e){}}
+}
+
+/* ---------- upload a video once, share the link ---------- */
+var UP_URL='https://litterbox.'+'catbox'+'.moe/resources/internals/api.php';
+function uploadAndShare(file){
+  if(!code){sys('ادخل غرفة الأول');return;}
+  if(file.size>1024*1024*1024){sys('الملف أكبر من ١ جيجا — الطريقة دي بتقبل لحد ١ جيجا.');return;}
+  sys('برفع الفيديو ('+fmtSize(file.size)+')… هيفضل شغال بعد كده ٣ أيام، وأي حد معاه اللينك يقدر يفتحه.');
+  var fd=new FormData();
+  fd.append('reqtype','fileupload');
+  fd.append('time','72h');
+  fd.append('userhash','');
+  fd.append('fileToUpload',file,file.name||'video.mp4');
+  var xhr=new XMLHttpRequest();
+  var lastPct=-1;
+  xhr.upload.onprogress=function(e){
+    if(!e.lengthComputable)return;
+    var pct=Math.floor(e.loaded*100/e.total);
+    if(pct>=lastPct+10||pct===100){lastPct=pct;sys('بيرفع '+pct+'%');}
+  };
+  xhr.onload=function(){
+    var t=(xhr.responseText||'').trim();
+    if(xhr.status===200&&/^https?:\/\//.test(t)){
+      sys('اترفع خلاص. اللينك مؤقت (٣ أيام) وأي حد معاه يقدر يفتحه.');
+      loadSource('file',t,0,true);
+      try{pubState();}catch(e){}
+    }else{
+      sys('الرفع مشي — جرب تاني، أو استخدم النقل المباشر بين الجهازين.');
+    }
+  };
+  xhr.onerror=function(){sys('الرفع مشي — جرب تاني، أو استخدم النقل المباشر بين الجهازين.');};
+  xhr.open('POST',UP_URL,true);
+  xhr.send(fd);
 }
 
 /* ---------- stickers ---------- */
@@ -628,6 +700,9 @@ function rawDataUrl(file){
 function addStickerFiles(files){
   var arr=[];for(var i=0;i<files.length;i++)arr.push(files[i]);
   if(!arr.length)return Promise.resolve();
+  var imgs=arr.filter(function(f){return /^image\//.test(f.type||'')||/\.(webp|png|jpe?g|gif|avif)$/i.test(f.name||'');});
+  if(!imgs.length){sys('الملفات دي مش صور — اختار ملفات .webp أو صور من المعرض');return Promise.resolve();}
+  arr=imgs;
   sys('بيتضاف '+arr.length+' استيكر…');
   var chain=Promise.resolve(),ok=0;
   arr.forEach(function(f){
@@ -1074,6 +1149,14 @@ function bind(){
     if(!code){sys('ادخل غرفة الأول');return;}
     shareLocalVideo(f);
   });
+  var bu=$('btn-upload'),up=$('uploadpick');
+  if(bu&&up)bu.onclick=function(){up.value='';up.click();};
+  if(up)up.addEventListener('change',function(){
+    var f=this.files&&this.files[0];
+    this.value='';
+    if(!f)return;
+    uploadAndShare(f);
+  });
   var bc=$('btn-copy'); if(bc)bc.onclick=function(){
     try{navigator.clipboard.writeText(code);}catch(e){}
     var el=$('btn-copy');el.textContent='تم';setTimeout(function(){el.textContent='⧉';},1200);
@@ -1124,6 +1207,16 @@ function bind(){
 
 function boot(){
   window.onerror=function(msg,src,ln){try{localStorage.setItem('sawa_err',msg+' @'+ln);}catch(e){}};
+  try{
+    fetch('v.txt?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
+      var v=parseInt(String(t||'').trim(),10);
+      if(v&&v>APP_V){
+        try{
+          if(!sessionStorage.getItem('sawa_up_'+v)){sessionStorage.setItem('sawa_up_'+v,'1');location.reload();}
+        }catch(e){}
+      }
+    }).catch(function(){});
+  }catch(e){}
   bind();
   if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(function(){});}catch(e){}}
   var nm='';
