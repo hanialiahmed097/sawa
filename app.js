@@ -162,16 +162,17 @@ function onMsg(m){
     if(isNew&&m.t==='p')sys((m.n||'حد')+' دخل الغرفة');
     if(m.t==='h'){if(isHost)sendState();if(isNew&&m.n)sys(m.n+' دخل الغرفة');}
     renderMembers();
+    offerXferTo(m.i);
   }else if(m.t==='bye'){
     if(members[m.i]){sys((members[m.i].n||'حد')+' خرج');delete members[m.i];renderMembers();}
   }else if(m.t==='v'){
     applyRemote(m);
   }else if(m.t==='rtc'){
     if(m.to&&m.to!==me.id)return;
-    if(m.offer)answerOffer(m);else if(m.answer){var _st=rtc[rtcKey(m.sid,m.i)];if(_st&&_st.pc){try{_st.pc.setRemoteDescription(new RTCSessionDescription(m.answer));}catch(e){}}}
+    if(m.offer){rtcIn.off++;answerOffer(m);}else if(m.answer){rtcIn.ans++;var _st=rtc[rtcKey(m.sid,m.i)];if(_st&&_st.pc){try{_st.pc.setRemoteDescription(new RTCSessionDescription(m.answer));}catch(e){}}}
   }else if(m.t==='ice'){
     if(m.to&&m.to!==me.id)return;
-    addIce(m);
+    rtcIn.ice++;addIce(m);
   }else if(m.t==='x'){
     roomClosed();
   }else if(m.t==='c'){
@@ -458,7 +459,7 @@ function seekBy(d){
 }
 
 /* ---------- phone video transfer (WebRTC) ---------- */
-var xfers={},rtc={},pendingXfer=null;
+var xfers={},rtc={},pendingXfer=null,xferDone={},rtcIn={off:0,ans:0,ice:0,err:''};
 var RTC_CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]};
 function rtcKey(sid,peer){return sid+'@'+peer;}
 function newSid(){return 'x'+Date.now().toString(36)+Math.floor(Math.random()*999);}
@@ -466,13 +467,25 @@ function peerIds(){var out=[];for(var k in members){if(k!==me.id)out.push(k);}re
 function shareLocalVideo(file){
   var sid=newSid();
   var url=URL.createObjectURL(file);
-  xfers[sid]={url:url,name:file.name,size:file.size};
+  xfers[sid]={url:url,name:file.name,size:file.size,file:file};
   var peers=peerIds();
   loadSource('file','xfer:'+sid,0,true);
   sys('بشتغل من الموبايل: '+file.name);
   if(!peers.length)return;
   sys('بنقل الفيديو للغرفة ('+fmtSize(file.size)+')…');
   peers.forEach(function(pid){offerTo(pid,sid,file);});
+}
+function offerXferTo(pid){
+  try{
+    if(!curSrc||String(curSrc).indexOf('xfer:')!==0)return;
+    var sid=String(curSrc).slice(5);
+    var x=xfers[sid];
+    if(!x||!x.file)return;
+    if(rtc[rtcKey(sid,pid)])return;
+    if(xferDone[rtcKey(sid,pid)])return;
+    sys('بنبعت الفيديو للي دخل جديد…');
+    offerTo(pid,sid,x.file);
+  }catch(e){}
 }
 function fmtSize(n){
   try{
@@ -497,8 +510,11 @@ function offerTo(pid,sid,file){
       pub({t:'rtc',to:pid,sid:sid,offer:{type:pc.localDescription.type,sdp:pc.localDescription.sdp},name:file.name,size:file.size,ftype:file.type||'video/mp4'});
     }).catch(function(){});
     setTimeout(function(){
-      if(!st.open&&st.sent===0){sys('مش قادر أنقل الفيديو للغرفة — جرب تعمل الغرفة على نفس الواي فاي، أو ابعت اللينك بدل الملف.');}
-    },20000);
+      if(!st.open&&st.sent===0){
+        try{delete rtc[rtcKey(sid,pid)];}catch(e){}
+        sys('مش قادر أنقل الفيديو للغرفة — جرب تعمل الغرفة على نفس الواي فاي، أو ابعت اللينك بدل الملف.');
+      }
+    },15000);
   }catch(e){}
 }
 function streamFile(st){
@@ -513,6 +529,7 @@ function streamFile(st){
         var end=Math.min(st.sent+CH,st.file.size);
         st.dc.send(st.file.slice(st.sent,end));
         st.sent=end;
+        if(st.sent>=st.file.size)xferDone[rtcKey(st.sid,st.peer)]=1;
       }
     }catch(e){}
   }
@@ -1122,7 +1139,7 @@ function boot(){
   showHome();
 }
 
-window.__sawa={err:function(c){onYtError(c);},rtc:function(){var o={};for(var k in rtc){var s=rtc[k];o[k]={role:s.role,state:s.pc?s.pc.connectionState:'-',ice:s.pc?s.pc.iceConnectionState:'-',sent:s.sent,got:s.got};}return o;},stat:function(){return {rx:rxCount,txOk:txOk,txFail:txFail,src:sources.length,mq:mq.length,mqUp:mqUp,mode:mode};},
+window.__sawa={err:function(c){onYtError(c);},dbg:function(){return rtcIn;},rtc:function(){var o={};for(var k in rtc){var s=rtc[k];o[k]={role:s.role,state:s.pc?s.pc.connectionState:'-',ice:s.pc?s.pc.iceConnectionState:'-',sent:s.sent,got:s.got};}return o;},stat:function(){return {rx:rxCount,txOk:txOk,txFail:txFail,src:sources.length,mq:mq.length,mqUp:mqUp,mode:mode};},
   st:function(){return pState();},tm:function(){return Math.round(pTime());},src:function(){return curSrc;},k:function(){return curKind;},
   p:function(){return mode==='yt'?ytPlayer:vid;},c:function(){return code;},t:function(){return topic;},saved:function(){renderSaved();},list:function(){return metas();}};
 
