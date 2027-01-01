@@ -7,13 +7,41 @@ var mq=[],mqUp=0,sources=[],seq=0,txOk=0,txFail=0,rxCount=0;
 var me={id:rand(8),name:''};
 var topic='',code='',seen={},isHost=false;
 var mode=null,ready=false,curSrc=null,curKind=null,suppressUntil=0,lastT=0,lastAt=0,dirty=false;
-var APP_V=14;
+var APP_V=15;
+var roomKey='';
 var ytPlayer=null,vid=null,hls=null,members={},pending=null,started=false,lastSrcAt=0,localPlay=false,chatLog=[],joinedState=false,replyTo=null,msgSeq=0,roomAlive=false;
 
 function $(id){return document.getElementById(id);}
 function now(){return Date.now();}
 function rand(n){var c='abcdefghijklmnopqrstuvwxyz0123456789',o='';for(var i=0;i<n;i++){o+=c.charAt(Math.floor(Math.random()*c.length));}return o;}
 function newCode(){var c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',o='';for(var i=0;i<6;i++){o+=c.charAt(Math.floor(Math.random()*c.length));}return o;}
+function newKey(){var c='abcdefghjkmnpqrstuvwxyz23456789',o='';for(var i=0;i<8;i++){o+=c.charAt(Math.floor(Math.random()*c.length));}return o;}
+function roomKeyFor(c){
+  var a=getRooms();
+  for(var i=0;i<a.length;i++){if(a[i].code===c)return a[i].key||'';}
+  return '';
+}
+function inviteLink(c,k){
+  var base=location.origin+location.pathname;
+  return base+'?r='+encodeURIComponent(c)+(k?('&k='+encodeURIComponent(k)):'');
+}
+function parseRoomInput(v){
+  v=String(v||'').trim();
+  if(!v)return null;
+  try{
+    if(/^https?:\/\//i.test(v)){
+      var u=new URL(v);
+      var r=u.searchParams.get('r')||'';
+      var k=u.searchParams.get('k')||'';
+      if(r)return {code:r.toUpperCase(),key:k};
+      return null;
+    }
+  }catch(e){}
+  var m=v.match(/^([A-Za-z0-9]{5,8})[-_ ]([a-z0-9]{6,16})$/);
+  if(m)return {code:m[1].toUpperCase(),key:m[2]};
+  if(/^[A-Za-z0-9]{5,8}$/.test(v))return {code:v.toUpperCase(),key:''};
+  return null;
+}
 function esc(s){return String(s).replace(/[&<>"']/g,function(m){return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[m];});}
 
 /* ---------- transport ---------- */
@@ -1019,8 +1047,8 @@ function roomTitle(){
 function recordRoom(c,title){
   if(!c)return;
   var a=getRooms(),i;
-  for(i=0;i<a.length;i++){if(a[i].code===c){a[i].at=now();if(title)a[i].title=title;break;}}
-  if(i>=a.length)a.unshift({code:c,at:now(),title:title||''});
+  for(i=0;i<a.length;i++){if(a[i].code===c){a[i].at=now();if(title)a[i].title=title;if(roomKey)a[i].key=roomKey;break;}}
+  if(i>=a.length)a.unshift({code:c,at:now(),title:title||'',key:roomKey||''});
   a.sort(function(x,y){return (y.at||0)-(x.at||0);});
   saveRooms(a);
   try{localStorage.setItem('sawa_last',c);}catch(e){}
@@ -1064,7 +1092,7 @@ function renderRooms(){
     d.innerHTML='<div class="c-top"><div class="c-code">'+esc(r.code)+'</div><div class="c-when">'+esc(ago(r.at))+'</div></div>'+
       (r.title?'<div class="c-title">'+esc(r.title)+'</div>':'')+
       '<div class="c-go">'+(isLast?'دوس تدخل آخر جلسة':'دوس تدخل الغرفة')+'</div>';
-    d.onclick=function(){enterRoom(r.code,false);};
+    d.onclick=function(){enterRoom(r.code,false,r.key||'');};
     var x=document.createElement('button');
     x.className='cardel';x.textContent='✕';
     x.onclick=function(ev){ev.stopPropagation();removeRoom(r.code);renderRooms();};
@@ -1093,9 +1121,15 @@ function parseInput(u){
 }
 
 /* ---------- room flow ---------- */
-function enterRoom(c,host){
+function enterRoom(c,host,key){
   code=c.toUpperCase();
-  topic='sawa'+code.toLowerCase();
+  roomKey=key||roomKeyFor(code)||'';
+  if(!roomKey){
+    showHome();
+    try{$('start-err').textContent='الغرفة دي محتاجة الدعوة الكاملة (اللينك اللي اتبعتلك) — الكود لوحده مش كفاية. اعمل غرفة جديدة وابعت الدعوة.';}catch(e){}
+    return;
+  }
+  topic='sawa-'+code.toLowerCase()+'-'+roomKey;
   isHost=!!host;
   $('code-txt').textContent=code;
   $('scr-start').classList.add('hidden');
@@ -1186,21 +1220,22 @@ function bind(){
   };
   $('btn-create').onclick=function(){
     if(!me.name){$('start-err').textContent='اكتب اسمك الأول';return;}
-    enterRoom(newCode(),true);
+    enterRoom(newCode(),true,newKey());
   };
   $('btn-join').onclick=function(){
-    var c=$('joincode').value.trim().toUpperCase();
+    var raw=$('joincode').value;
     if(!me.name){$('start-err').textContent='اكتب اسمك الأول';return;}
-    if(c.length<5){$('start-err').textContent='الكود ناقص';return;}
+    var p=parseRoomInput(raw);
+    if(!p){$('start-err').textContent='الكود أو اللينك مش صح';return;}
     $('start-err').textContent='';
-    enterRoom(c,false);
+    enterRoom(p.code,false,p.key);
   };
   var bl=$('btn-leave'); if(bl)bl.onclick=leaveRoom;
   var b10=$('btn-back10'); if(b10)b10.onclick=function(){seekBy(-10);};
   var ywx=$('yw-x'); if(ywx)ywx.onclick=function(){ytWarnHide();};
   var ber=$('btn-endroom'); if(ber)ber.onclick=closeRoom;
   var f10=$('btn-fwd10'); if(f10)f10.onclick=function(){seekBy(10);};
-  var rnNew=$('rn-new'); if(rnNew)rnNew.onclick=function(){leaveRoom();enterRoom(newCode(),true);};
+  var rnNew=$('rn-new'); if(rnNew)rnNew.onclick=function(){leaveRoom();enterRoom(newCode(),true,newKey());};
   var rnOut=$('rn-out'); if(rnOut)rnOut.onclick=function(){leaveRoom();showHome();};
   var bs=$('btn-saved'); if(bs)bs.onclick=renderSaved;
   var bsb=$('btn-saved-back'); if(bsb)bsb.onclick=function(){$('scr-saved').classList.add('hidden');showHome();};
@@ -1229,9 +1264,10 @@ function bind(){
     uploadAndShare(f);
   });
   var bc=$('btn-copy'); if(bc)bc.onclick=function(){
-    try{navigator.clipboard.writeText(code);}catch(e){}
+    var inv=inviteLink(code,roomKey);
+    try{navigator.clipboard.writeText(inv);}catch(e){}
     var el=$('btn-copy');el.textContent='تم';setTimeout(function(){el.textContent='⧉';},1200);
-    sys('الكود اتنسخ: '+code);
+    sys('الدعوة اتنسخت — ابعتها للي معاك: '+inv);
   };
   $('btn-play').onclick=function(){
     joinedState=true;
@@ -1301,13 +1337,16 @@ function boot(){
   }catch(e){}
   var nm='';
   try{nm=localStorage.getItem('sawa_name')||'';}catch(e){}
-  var q=new URLSearchParams(location.search).get('r');
-  if(q&&q.length>=5)$('joincode').value=q.toUpperCase();
+  var sp=new URLSearchParams(location.search);
+  var q=sp.get('r')||'';
+  var qk=sp.get('k')||'';
+  if(q&&q.length>=5)$('joincode').value=q.toUpperCase()+(qk?('-'+qk):'');
   if(nm){
     me.name=nm;
-    var target='';
-    try{target=(q&&q.length>=5)?q.toUpperCase():(localStorage.getItem('sawa_last')||'');}catch(e){}
-    if(target&&target.length>=5){enterRoom(target,false);return;}
+    if(q&&q.length>=5){enterRoom(q.toUpperCase(),false,qk);return;}
+    var last='';
+    try{last=localStorage.getItem('sawa_last')||'';}catch(e){}
+    if(last&&last.length>=5){enterRoom(last,false,roomKeyFor(last));return;}
   }
   showHome();
 }
