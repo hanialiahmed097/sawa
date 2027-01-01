@@ -7,7 +7,7 @@ var mq=[],mqUp=0,sources=[],seq=0,txOk=0,txFail=0,rxCount=0;
 var me={id:rand(8),name:''};
 var topic='',code='',seen={},isHost=false;
 var mode=null,ready=false,curSrc=null,curKind=null,suppressUntil=0,lastT=0,lastAt=0,dirty=false;
-var APP_V=13;
+var APP_V=14;
 var ytPlayer=null,vid=null,hls=null,members={},pending=null,started=false,lastSrcAt=0,localPlay=false,chatLog=[],joinedState=false,replyTo=null,msgSeq=0,roomAlive=false;
 
 function $(id){return document.getElementById(id);}
@@ -1107,6 +1107,11 @@ function enterRoom(c,host){
   setTimeout(function(){if(!joinedState)joinedState=true;},6000);
   sub();
   mqttConnect();
+  setTimeout(function(){
+    try{
+      for(var j=0;j<mq.length;j++){try{if(mq[j].connected)mq[j].publish(topic+'/chat','',{qos:0,retain:true});}catch(e){}}
+    }catch(e){}
+  },2000);
   pub({t:'h'});
   setTimeout(function(){pub({t:'p',h:isHost});},600);
   if(!started){
