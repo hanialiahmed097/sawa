@@ -7,7 +7,7 @@ var mq=[],mqUp=0,sources=[],seq=0,txOk=0,txFail=0,rxCount=0;
 var me={id:rand(8),name:''};
 var topic='',code='',seen={},isHost=false;
 var mode=null,ready=false,curSrc=null,curKind=null,suppressUntil=0,lastT=0,lastAt=0,dirty=false;
-var APP_V=12;
+var APP_V=13;
 var ytPlayer=null,vid=null,hls=null,members={},pending=null,started=false,lastSrcAt=0,localPlay=false,chatLog=[],joinedState=false,replyTo=null,msgSeq=0,roomAlive=false;
 
 function $(id){return document.getElementById(id);}
@@ -141,13 +141,19 @@ function setReply(m){
   try{if(navigator.vibrate)navigator.vibrate(12);}catch(e){}
 }
 function clearReply(){replyTo=null;var b=$('replybar');if(b)b.classList.add('hidden');}
+function sendChatSnap(){
+  try{
+    var _s=chatLog.slice(-30).map(function(m){var c={};for(var k in m)c[k]=m[k];if(c.img&&String(c.img).length>20000){delete c.img;c.x=c.x||'استيكر';}return c;});
+    pub({t:'cl',msgs:_s});
+  }catch(e){}
+}
 function chatPub(){
   var _snap=chatLog.slice(-30).map(function(m,i,arr){
     if(m.img&&i<arr.length-3){var c={};for(var k in m)c[k]=m[k];delete c.img;if(!c.x)c.x='استيكر';return c;}
     return m;
   });
   var body=JSON.stringify({t:'cl',msgs:_snap});
-  for(var j=0;j<mq.length;j++){try{if(mq[j].connected)mq[j].publish(topic+'/chat',body,{qos:0,retain:true});}catch(e){}}
+  for(var j=0;j<mq.length;j++){try{if(mq[j].connected)mq[j].publish(topic+'/chat',body,{qos:0});}catch(e){}}
 }
 
 function closeAll(){for(var k=0;k<sources.length;k++){try{sources[k].close();}catch(e){}}sources=[];}
@@ -160,7 +166,7 @@ function onMsg(m){
   if(m.t==='p'||m.t==='h'){
     var isNew=!members[m.i];
     members[m.i]={n:m.n||'?',t:now()};
-    if(isNew&&m.t==='p')sys((m.n||'حد')+' دخل الغرفة');
+    if(isNew&&m.t==='p'){sys((m.n||'حد')+' دخل الغرفة');if(chatLog.length)sendChatSnap();}
     if(m.t==='h'){if(isHost)sendState();if(isNew&&m.n)sys(m.n+' دخل الغرفة');}
     renderMembers();
     offerXferTo(m.i);
@@ -168,6 +174,8 @@ function onMsg(m){
     if(members[m.i]){sys((members[m.i].n||'حد')+' خرج');delete members[m.i];renderMembers();}
   }else if(m.t==='v'){
     applyRemote(m);
+  }else if(m.t==='cl'){
+    if(m.msgs&&m.msgs.length)mergeChat(m.msgs);
   }else if(m.t==='rtc'){
     if(m.to&&m.to!==me.id)return;
     if(m.offer){rtcIn.off++;answerOffer(m);}else if(m.answer){rtcIn.ans++;var _st=rtc[rtcKey(m.sid,m.i)];if(_st&&_st.pc){try{_st.pc.setRemoteDescription(new RTCSessionDescription(m.answer));}catch(e){}}}
